@@ -67,6 +67,12 @@ def info():
 
 
 def safe(text, limit):
+    private=ROOT/'.git/studio-local/private.txt'
+    if private.exists() and isinstance(text,str):
+        compact=re.sub(r'[^一-龥a-zA-Z0-9]','',text).lower()
+        for term in private.read_text(encoding='utf-8-sig').splitlines():
+            term=re.sub(r'[^一-龥a-zA-Z0-9]','',term).lower()
+            check(not term or term not in compact,'文字含本机隐私关键词，请删除后再试。')
     check(isinstance(text, str) and 0 < len(text.strip()) <= limit, '文字为空或长度超限。')
     check(not re.search(r'[<>&@"\\/\x00-\x1f]|\d{7}|学校|小学|幼儿园|班级|学号|电话|住址|身份证', text),
           '请移除联系方式、学校、路径或特殊符号。')
@@ -173,6 +179,64 @@ def publish(d):
     return push()
 
 
+def duplicate(im):
+    from PIL import ImageChops, ImageStat
+    def fingerprint(pic):
+        small=pic.convert('RGBA').resize((48,48),Image.Resampling.BOX)
+        rgb=Image.new('RGB',small.size,'white')
+        rgb.paste(small,mask=small.getchannel('A'))
+        return rgb
+    source=fingerprint(im)
+    for n,title,topic,w,h in inventory()[1]:
+        thumb=ROOT/'thumb'/(n+'.webp')
+        if abs(w*im.height/(h*im.width)-1)>.01 or not thumb.exists():
+            continue
+        with Image.open(thumb) as other:
+            diff=ImageChops.difference(source,fingerprint(other))
+            if max(ImageStat.Stat(diff).mean)<3.8:
+                return {'number':n,'title':title}
+    return None
+
+
+def assist(path,d):
+    import draft
+    try:
+        import photo
+    except ImportError:
+        raise Notice('本地识别组件不可用，请检查 Python 环境。未发送图片。')
+    if path=='/scan':
+        try:
+            out=photo.process(d['image'],d.get('enhance') is True)
+            out['duplicate']=duplicate(photo.canvas(d['image']))
+            return out
+        except Exception:
+            raise Notice('本机扫描未完成，请检查图片和识别组件。请手动遮挡隐私，未发送图片。')
+    if path=='/repair':
+        try:
+            return photo.repair(d['image'],d['regions'])
+        except ValueError:
+            raise Notice('遮挡面积太大或没有有效选区。请调整选区或保留实色遮挡。')
+    check(d.get('checked') is True,'请检查公开预览后再生成。')
+    themes,items,reviews,_=inventory()
+    if d.get('existing'):
+        n=d['existing']
+        check(n in [row[0] for row in items] and n not in reviews,'作品信息已变，请刷新。')
+        with Image.open(ROOT/'art'/(n+'.webp')) as im:
+            image=im.convert('RGBA')
+    else:
+        image=photo.canvas(d['image'])
+    def validate(r):
+        check(isinstance(r,dict) and type(r.get('topic')) is int and 0<=r['topic']<len(themes),'AI 分类无效。')
+        for k,limit in zip(['title',*FIELDS],(40,60,600,240,120)):
+            safe(r.get(k),limit)
+        scores=r.get('scores')
+        check(isinstance(scores,list) and len(scores)==4 and all(type(x) is int and 0<=x<=25 for x in scores),'AI 分数无效。')
+    try:
+        return draft.generate(image,themes,ROOT/'.git/studio-local/drafts',validate)
+    except draft.DraftError as e:
+        raise Notice(str(e))
+
+
 class Handler(BaseHTTPRequestHandler):
     def send(self, data, mime='application/json', status=200):
         body = data if isinstance(data,bytes) else (data if isinstance(data,str) else json.dumps(data)).encode()
@@ -196,7 +260,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         if (self.headers.get('Host') != ADDRESS or self.headers.get('Origin') != 'http://'+ADDRESS
-                or self.headers.get('X-Studio') != KEY or self.path not in ['/info','/publish']):
+                or self.headers.get('X-Studio') != KEY or self.path not in ['/info','/publish','/scan','/draft','/repair']):
             return self.send({},status=403)
         try:
             n = int(self.headers['Content-Length'])
@@ -204,7 +268,12 @@ class Handler(BaseHTTPRequestHandler):
             self.connection.settimeout(30)
             data = json.loads(self.rfile.read(n))
             with LOCK:
-                result = info() if self.path=='/info' else publish(data)
+                if self.path=='/info':
+                    result=info()
+                elif self.path=='/publish':
+                    result=publish(data)
+                else:
+                    result=assist(self.path,data)
             self.send(result)
         except Notice as err:
             self.send(dict(error=str(err),pending=bool(pending())),status=400)

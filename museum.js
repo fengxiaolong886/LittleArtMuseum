@@ -156,7 +156,7 @@ function manage(){
  <h3>先启动本机管理页</h3>
  <p>打开 LittleArtMuseum 项目文件夹，双击「新增作品.cmd」。管理页会自动打开，操作期间请保留启动窗口。</p>
  <div class="actions"><a class="solid" href="http://127.0.0.1:18761/" target="_blank" rel="noopener noreferrer">已启动，进入管理页 ↗</a><a href="#all">浏览馆藏</a></div>
- <p>选图后可旋转、框选遮挡落款、填写题名和主题。赏析与评分可以稍后补写。确认发布前，请检查画面和文字中的隐私信息。</p></section>`
+ <p>选图后，本机会整理画面并标出可能的隐私区域。核对后可使用 AI 生成题名、主题、赏析和评分。只有确认发布后，展示副本和审核过的文字才会进入公开仓库。</p></section>`
 }
 function render(){
  viewer.close()
