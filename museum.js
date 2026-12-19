@@ -89,11 +89,26 @@ function enableZoom(el){
  }
  el.onlostpointercapture=e=>{points.delete(e.pointerId);dist=0}
 }
+const criteria=['创意表达','画面构成','色彩关系','技法控制']
+let reading=false
+function reviewPanel(id){
+ const r=reviews[id],total=r.scores.reduce((a,b)=>a+b,0)
+ return `<aside id="reading" tabindex="0" aria-label="作品赏析" ${reading?'':'hidden'}>
+ <small>馆藏细读　 /　 ${id}</small>
+ <h2>${r.heading}</h2>
+ <div class="grade"><span>作品评分</span><strong>${total}<span> / 100</span></strong></div>
+ <div class="marks">${criteria.map((name,i)=>`<div>${name} <b>${r.scores[i]}</b></div>`).join('')}</div>
+ <p>${r.body}</p>
+ <h3>下次试一试</h3><p>${r.tip}</p>
+ <h3>给孩子的问题</h3><p>${r.question}</p>
+ <div class="scope">AI 辅助赏析 · 每项 25 分。仅依据展示画面，未按年龄分级。评分不代表孩子的能力或潜力。</div></aside>`
+}
 function view(i){
  index=(i+current.length)%current.length
  const id=current[index],a=byId[id]
+ if(route==='work'&&!slide)history.replaceState(null,'','#work/'+id)
  viewer.innerHTML=`<div class="bar"><div>${a.title}　<small>${index+1} / ${current.length}</small></div>${like(id)}${btn('compare:'+id,'compare','并排比较')}${btn('full','full','全屏')}${btn('close','close','关闭')}</div>
- ${stage(id)}<div class="bar bottom">${btn('back','left','上一幅')}<button data-do="play">${slide?'暂停':'自动播放'}</button>${btn('forward','right','下一幅')}</div>`
+ <div class="canvas">${stage(id)}${reviewPanel(id)}</div><div class="bar bottom">${btn('back','left','上一幅')}<button data-do="read" aria-expanded="${reading}" aria-controls="reading">${reading?'收起赏析':'作品赏析'}</button><button data-do="play">${slide?'暂停':'自动播放'}</button>${btn('forward','right','下一幅')}</div>`
  if(!viewer.open)viewer.showModal()
  enableZoom($('#viewer .stage'))
 }
@@ -137,7 +152,7 @@ function render(){
  let [key,value='']=location.hash.slice(1).split('/')
  try{arg=decodeURIComponent(value)}catch{arg=''}
  route=key||'home';wall=0
- const pages={home,all:browse,theme:browse,search:browse,compare,mine:library,hall,story:hall}
+ const pages={work:browse,home,all:browse,theme:browse,search:browse,compare,mine:library,hall,story:hall}
  if(!Object.hasOwn(pages,route))route='home'
  document.body.className=route
  $('header').innerHTML=`<a class="brand" href="#home"><img src="sun.svg" alt=""><span>小小美术馆<small>LITTLE ART MUSEUM</small></span></a>
@@ -152,6 +167,7 @@ function render(){
  <button data-do="themes">按主题探索</button><button data-do="stories">画里的故事</button>
  <button data-do="next">更换封面 →</button></nav>`
  pages[route]()
+ if(route==='work'&&ids.includes(arg)){reading=true;view(current.indexOf(arg))}
  document.title=(route==='home'?'COLLECTION':main.querySelector('h1')?.innerText||'馆藏')+' · 小小美术馆'
  scrollTo(0,0)
 }
@@ -174,7 +190,7 @@ document.onchange=e=>{
  }
 }
 function stop(){clearInterval(slide);slide=null}
-viewer.onclose=stop
+viewer.onclose=()=>{stop();reading=false}
 document.onclick=async e=>{
  const b=e.target.closest('[data-do]')
  if(route==='home'){
@@ -191,6 +207,16 @@ document.onclick=async e=>{
  case 'top':scrollTo(0,0);break
  case 'menu':$('header').classList.toggle('expanded');break
  case 'prev':case 'next':cover=(cover+(k==='prev'?-1:1)+covers.length)%covers.length;banner();break
+ case 'read':{
+ const panel=$('#reading')
+ if(slide){stop();$('#viewer [data-do=play]').textContent='自动播放'}
+ reading=!reading
+ panel.hidden=!reading
+ b.textContent=reading?'收起赏析':'作品赏析'
+ b.setAttribute('aria-expanded',String(reading))
+ if(reading)panel.scrollTop=0
+ $('#viewer .stage').change('reset')
+ break}
  case 'open':view(current.indexOf(id));break
  case 'back':case 'forward':view(index+(k==='back'?-1:1));break
  case 'like':
@@ -206,6 +232,7 @@ document.onclick=async e=>{
  case 'swap':location.hash='compare/'+pair.reverse().join();break
  case 'zoom':case 'reset':case 'minus':b.closest('.stage').change(k);break
  case 'play':
+ reading=false
  if(!current.length)return
  if(slide)stop();else slide=setInterval(()=>view(index+1),5500)
  view(viewer.open?index:0);break
@@ -224,6 +251,7 @@ document.onclick=async e=>{
 viewer.addEventListener('close',()=>{
  if(document.fullscreenElement)document.exitFullscreen()
  if(route==='mine')library()
+ if(route==='work'&&!viewer.open){route='all';history.replaceState(null,'','#all')}
 })
 function hideFilters(){
  if(!$('#options'))return
@@ -239,5 +267,3 @@ document.onkeydown=e=>{
 window.onhashchange=render
 matchMedia('(max-width:760px)').onchange=()=>{if($('#wall'))drawWall()}
 render()
-
-
