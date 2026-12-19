@@ -2,12 +2,12 @@ const $=s=>document.querySelector(s), main=$('main'), viewer=$('#viewer')
 const works=catalog.map(([id,title,t,w,h])=>({id,title,t,w,h}))
 const byId=Object.fromEntries(works.map(a=>[a.id,a]))
 const ids=works.map(a=>a.id)
-const covers=['003','104','095','093','014']
+const covers=['030','003','104','095','093','014']
 const features=[
  ['月亮从哪里升起？','从桥下的倒影，到星空里的小镇，找找月亮每一次出现的位置。',['003','008','024','059','088']],
  ['沿着屋檐去旅行','从一扇窗开始，循着蓝瓦、石阶和巷子，走到整座山城的灯火里。',['052','064','096','099','100','104']],
  ['一双翅膀的旅行','看一看，画笔怎样用几根线条、一团墨色，让小鸟飞起来。',['080','011','102','097','098']]]
-const shapes={left:'M20 12H4m7-7-7 7 7 7',right:'M4 12h16m-7-7 7 7-7 7',search:'M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0m-2 5 6 6',heart:'M12 21 3 12C-3 4 7 0 12 7 17 0 27 4 21 12Z',close:'M4 4l16 16M4 20 20 4',compare:'M3 5h7v14H3ZM14 5h7v14h-7Z',zoom:'M4 12h16M12 4v16',minus:'M4 12h16',full:'M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6',menu:'M2 8h20M2 16h20',up:'M4 20 20 4M6 4h14v14'}
+const shapes={left:'M20 12H4m7-7-7 7 7 7',right:'M4 12h16m-7-7 7 7-7 7',search:'M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0m-2 5 6 6',heart:'M12 21 3 12C-3 4 7 0 12 7 17 0 27 4 21 12Z',close:'M4 4l16 16M4 20 20 4',compare:'M3 5h7v14H3ZM14 5h7v14h-7Z',zoom:'M4 12h16M12 4v16',minus:'M4 12h16',full:'M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6',filter:'M2 6h4m4 0h12M2 12h12m4 0h4M2 18h6m4 0h10M10 6a2 2 0 1 1-4 0 2 2 0 1 1 4 0M18 12a2 2 0 1 1-4 0 2 2 0 1 1 4 0M12 18a2 2 0 1 1-4 0 2 2 0 1 1 4 0',menu:'M2 4h20M2 12h20M2 20h20',up:'M4 20 20 4M6 4h14v14'}
 const icon=k=>`<svg aria-hidden="true" viewBox="0 0 24 24"><path d="${shapes[k]}"/></svg>`
 const btn=(action,k,label)=>`<button class="circle" data-do="${action}" aria-label="${label}" title="${label}">${icon(k)}</button>`
 const pic=(id,big=false)=>`<img ${big?'':'loading="lazy"'} draggable="false" src="${big?'art':'thumb'}/${id}.webp" alt="${byId[id].title}">`
@@ -32,8 +32,12 @@ function grid(list,editing=false){
 function search(q=''){return `<form id="search"><input type="search" aria-label="搜索馆藏" value="${esc(q)}" placeholder="搜索作品、主题或编号"><button aria-label="搜索">${icon('search')}</button></form>`}
 function banner(){
  let id=covers[cover]
- $('.hero').innerHTML=`${pic(id,true)}<div class="intro"><small>THE COLLECTION　 /　 ${ids.length} 件作品</small><h1>探索馆藏</h1>${search()}</div>
- <div class="controls"><button data-do="open:${id}">《${byId[id].title}》 ${icon('up')}</button><b>0${cover+1}　/　05</b>${btn('prev','left','上一张封面')}${btn('next','right','下一张封面')}</div>`
+ $('.hero').innerHTML=`<button class="painting" data-do="open:${id}" aria-label="查看完整画作《${byId[id].title}》">${pic(id,true)}</button>
+ <h1><svg viewBox="0 0 900 136" role="img" aria-label="Collection"><text x="-6" y="127" textLength="906" lengthAdjust="spacingAndGlyphs">COLLECTION</text></svg></h1>
+ <form id="search">
+ <div class="dock"><button aria-label="搜索">${icon('search')}</button><button type="button" data-do="filter" aria-expanded="false" aria-label="按主题筛选">${icon('filter')}</button></div>
+ <input type="search" aria-label="搜索馆藏" placeholder="搜索全部 ${ids.length} 件馆藏作品">
+ <div id="options" hidden><a href="#all">全部馆藏</a>${themes.map((t,i)=>`<a href="#theme/${i}">${t}</a>`).join('')}</div></form>`
 }
 function home(){
  main.innerHTML=`<section class="hero"></section><section class="wrap">
@@ -139,8 +143,16 @@ function render(){
  $('header').innerHTML=`<a class="brand" href="#home"><img src="sun.svg" alt=""><span>小小美术馆<small>LITTLE ART MUSEUM</small></span></a>
  <nav>${[['home','探索'],['all','全部馆藏'],['hall','虚拟展厅'],['compare','并排比较']].map(([k,s])=>`<a href="#${k}" class="${route===k?'active':''}">${s}</a>`).join('')}</nav>
  <a class="mineLink" href="#mine">${icon('heart')} 我的收藏</a>${btn('menu','menu','导航菜单')}`
+ $('header').classList.remove('expanded')
+ if(route==='home')$('header').innerHTML=`
+ ${btn('menu','menu','导航菜单')}
+ <a class="start" href="#home" data-do="top">‹　首页</a><a href="#all">发现</a><a href="#story/0">艺术探索</a>
+ <a class="duo" href="#compare">并排比较</a><a class="mineLink" href="#mine">我的收藏</a><a class="visit" href="#hall">进入虚拟展厅</a>
+ <nav><strong>小小美术馆</strong><a href="#all">全部馆藏</a><a href="#compare">并排比较</a><a href="#mine">我的收藏</a><a href="#hall">虚拟展厅</a>
+ <button data-do="themes">按主题探索</button><button data-do="stories">画里的故事</button>
+ <button data-do="next">更换封面 →</button></nav>`
  pages[route]()
- document.title=(main.querySelector('h1')?.innerText||'馆藏')+' · 小小美术馆'
+ document.title=(route==='home'?'COLLECTION':main.querySelector('h1')?.innerText||'馆藏')+' · 小小美术馆'
  scrollTo(0,0)
 }
 document.onsubmit=e=>{
@@ -164,9 +176,19 @@ document.onchange=e=>{
 function stop(){clearInterval(slide);slide=null}
 viewer.onclose=stop
 document.onclick=async e=>{
- const b=e.target.closest('[data-do]');if(!b)return
+ const b=e.target.closest('[data-do]')
+ if(route==='home'){
+ if(!e.target.closest('[data-do=menu]'))$('header').classList.remove('expanded')
+ if(!e.target.closest('[data-do=filter]'))hideFilters()
+ }
+ if(!b)return
  const [k,id,d]=b.dataset.do.split(':')
  switch(k){
+ case 'filter':{
+ const panel=$('#options');panel.hidden=!panel.hidden
+ b.setAttribute('aria-expanded',String(!panel.hidden));break}
+ case 'themes':case 'stories':$('.'+k).previousElementSibling.scrollIntoView({behavior:'smooth'});break
+ case 'top':scrollTo(0,0);break
  case 'menu':$('header').classList.toggle('expanded');break
  case 'prev':case 'next':cover=(cover+(k==='prev'?-1:1)+covers.length)%covers.length;banner();break
  case 'open':view(current.indexOf(id));break
@@ -203,7 +225,13 @@ viewer.addEventListener('close',()=>{
  if(document.fullscreenElement)document.exitFullscreen()
  if(route==='mine')library()
 })
+function hideFilters(){
+ if(!$('#options'))return
+ $('#options').hidden=true
+ $('[data-do=filter]').setAttribute('aria-expanded','false')
+}
 document.onkeydown=e=>{
+ if(e.key==='Escape'){hideFilters();$('header').classList.remove('expanded')}
  if(!viewer.open)return
  if(e.key==='ArrowRight')view(index+1)
  if(e.key==='ArrowLeft')view(index-1)
