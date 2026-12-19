@@ -92,6 +92,7 @@ function enableZoom(el){
 const criteria=['创意表达','画面构成','色彩关系','技法控制']
 let reading=false
 function reviewPanel(id){
+ if(!reviews[id])return ""
  const r=reviews[id],total=r.scores.reduce((a,b)=>a+b,0)
  return `<aside id="reading" tabindex="0" aria-label="作品赏析" ${reading?'':'hidden'}>
  <small>馆藏细读　 /　 ${id}</small>
@@ -106,9 +107,10 @@ function reviewPanel(id){
 function view(i){
  index=(i+current.length)%current.length
  const id=current[index],a=byId[id]
+ if(!reviews[id])reading=false
  if(route==='work'&&!slide)history.replaceState(null,'','#work/'+id)
  viewer.innerHTML=`<div class="bar"><div>${a.title}　<small>${index+1} / ${current.length}</small></div>${like(id)}${btn('compare:'+id,'compare','并排比较')}${btn('full','full','全屏')}${btn('close','close','关闭')}</div>
- <div class="canvas">${stage(id)}${reviewPanel(id)}</div><div class="bar bottom">${btn('back','left','上一幅')}<button data-do="read" aria-expanded="${reading}" aria-controls="reading">${reading?'收起赏析':'作品赏析'}</button><button data-do="play">${slide?'暂停':'自动播放'}</button>${btn('forward','right','下一幅')}</div>`
+ <div class="canvas">${stage(id)}${reviewPanel(id)}</div><div class="bar bottom">${btn('back','left','上一幅')}<button ${reviews[id]?"":"hidden"} data-do="read" aria-expanded="${reading}" aria-controls="reading">${reading?'收起赏析':'作品赏析'}</button><button data-do="play">${slide?'暂停':'自动播放'}</button>${btn('forward','right','下一幅')}</div>`
  if(!viewer.open)viewer.showModal()
  enableZoom($('#viewer .stage'))
 }
@@ -147,12 +149,21 @@ function drawWall(){
  wall=(wall+n)%n
  $('#wall').innerHTML=`<div class="room">${show.slice(wall*count,(wall+1)*count).map(id=>`<button data-do="open:${id}">${pic(id,true)}<span>${byId[id].title}</span></button>`).join('')}</div><div class="actions">${btn('wall:-1','left','上一面墙')}${wall+1} / ${n}${btn('wall:1','right','下一面墙')}</div>`
 }
+function manage(){
+ main.innerHTML=`<section class="wrap"><small>LITTLE ART MUSEUM　 /　 STUDIO</small>
+ <h1>新增作品</h1>
+ <p>仅限馆主在项目电脑上操作。公开网页不接收照片。</p>
+ <h3>先启动本机管理页</h3>
+ <p>打开 LittleArtMuseum 项目文件夹，双击「新增作品.cmd」。管理页会自动打开，操作期间请保留启动窗口。</p>
+ <div class="actions"><a class="solid" href="http://127.0.0.1:18761/" target="_blank" rel="noopener noreferrer">已启动，进入管理页 ↗</a><a href="#all">浏览馆藏</a></div>
+ <p>选图后可旋转、框选遮挡落款、填写题名和主题。赏析与评分可以稍后补写。确认发布前，请检查画面和文字中的隐私信息。</p></section>`
+}
 function render(){
  viewer.close()
  let [key,value='']=location.hash.slice(1).split('/')
  try{arg=decodeURIComponent(value)}catch{arg=''}
  route=key||'home';wall=0
- const pages={work:browse,home,all:browse,theme:browse,search:browse,compare,mine:library,hall,story:hall}
+ const pages={manage,work:browse,home,all:browse,theme:browse,search:browse,compare,mine:library,hall,story:hall}
  if(!Object.hasOwn(pages,route))route='home'
  document.body.className=route
  $('header').innerHTML=`<a class="brand" href="#home"><img src="sun.svg" alt=""><span>小小美术馆<small>LITTLE ART MUSEUM</small></span></a>
@@ -165,7 +176,7 @@ function render(){
  <a class="duo" href="#compare">并排比较</a><a class="mineLink" href="#mine">我的收藏</a><a class="visit" href="#hall">进入虚拟展厅</a>
  <nav><strong>小小美术馆</strong><a href="#all">全部馆藏</a><a href="#compare">并排比较</a><a href="#mine">我的收藏</a><a href="#hall">虚拟展厅</a>
  <button data-do="themes">按主题探索</button><button data-do="stories">画里的故事</button>
- <button data-do="next">更换封面 →</button></nav>`
+ <button data-do="next">更换封面 →</button><a href="#manage">＋ 新增作品</a></nav>`
  pages[route]()
  if(route==='work'&&ids.includes(arg)){reading=true;view(current.indexOf(arg))}
  document.title=(route==='home'?'COLLECTION':main.querySelector('h1')?.innerText||'馆藏')+' · 小小美术馆'

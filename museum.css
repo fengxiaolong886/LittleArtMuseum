@@ -112,3 +112,6 @@ dialog[open]{grid-template-rows:auto minmax(0,1fr) auto}
 @media(max-height:510px) and (orientation:landscape){
 .bar{padding-block:3px}#reading{width:46vw;padding:16px}
 }
+
+#viewer [hidden]{display:none}
+footer a{display:inline-flex;padding:8px 0}
